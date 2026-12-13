@@ -215,7 +215,13 @@ npm test
 | `GET` | `/api/admin/monitoring` | Admin | Retrieve revenue KPIs, occupancy rates, and all bookings |
 
 ---
+## Live Demo
 
+- **Frontend (Vercel):** https://your-vercel-url.vercel.app
+- **Backend API (Render):** https://seatpass-api-m8fy.onrender.com/api
+- **Demo Admin Login:** `admin@eventbooking.com` / `admin123`
+
+> **Note:** The backend runs on Render's free tier and spins down after 15 minutes of inactivity; the first request after idle typically takes ~30–50 seconds to wake up.
 ## Development Workflow & AI Usage Disclosure
 
 This project was developed incrementally using Test-Driven Development (**Red → Green → Refactor**), with integration tests written before implementing each backend service and route. AI assistants (Gemini and GitHub Copilot) were used as pair-programming tools for test scaffolding, React component drafting, and diagnosing Neon connection pooling timeouts. All architectural choices, concurrency handling, edge-case validations, and end-to-end verifications were reviewed and executed manually. A detailed breakdown of prompts and workflow steps is documented in [`prompts/ai-usage-log.md`](prompts/ai-usage-log.md).
