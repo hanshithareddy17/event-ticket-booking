@@ -68,7 +68,7 @@ async function bookTickets(userId, eventIdParam, { tickets, paymentMethod = 'CAR
         },
       });
     },
-    { maxWait: 10000, timeout: 15000 }
+    { maxWait: 30000, timeout: 30000 }
   );
 }
 
@@ -153,7 +153,7 @@ async function cancelBooking(userId, bookingIdParam) {
         include: { event: true },
       });
     },
-    { maxWait: 10000, timeout: 15000 }
+    { maxWait: 30000, timeout: 30000 }
   );
 }
 
