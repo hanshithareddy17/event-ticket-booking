@@ -2,16 +2,40 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 
-const CATEGORIES = ['', 'concert', 'conference', 'sports', 'theatre'];
+const CATEGORIES = [
+  { id: '', label: 'All Events' },
+  { id: 'concert', label: 'Concerts' },
+  { id: 'conference', label: 'Conferences' },
+  { id: 'sports', label: 'Sports' },
+  { id: 'theatre', label: 'Theatre' },
+];
+
+const CATEGORY_STYLES = {
+  concert: {
+    bar: 'from-violet-600 to-indigo-600',
+    badge: 'bg-violet-50 text-violet-700 border-violet-200/70',
+  },
+  conference: {
+    bar: 'from-sky-600 to-blue-600',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200/70',
+  },
+  sports: {
+    bar: 'from-emerald-600 to-teal-600',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+  },
+  theatre: {
+    bar: 'from-amber-500 to-rose-600',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200/70',
+  },
+};
 
 export default function EventsPage() {
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Search & filter state
   const [filters, setFilters] = useState({
     name: '',
     venue: '',
@@ -22,36 +46,12 @@ export default function EventsPage() {
     endDate: '',
   });
 
-  // Booking modal state
-  const [selectedEvent, setSelectedEvent] = useState(null);
-  const [tickets, setTickets] = useState(1);
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [bookingError, setBookingError] = useState('');
-
-  const fetchUpcomingEvents = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiRequest('/events');
-      setEvents(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUpcomingEvents();
-  }, []);
-
-  const handleSearch = async (e) => {
-    e.preventDefault();
+  const runQuery = async (activeFilters) => {
     setLoading(true);
     setError('');
     try {
       const params = new URLSearchParams();
-      Object.entries(filters).forEach(([key, value]) => {
+      Object.entries(activeFilters).forEach(([key, value]) => {
         if (value !== '') params.append(key, value);
       });
       const query = params.toString();
@@ -64,8 +64,23 @@ export default function EventsPage() {
     }
   };
 
+  useEffect(() => {
+    runQuery(filters);
+  }, []);
+
+  const handleCategoryPill = (catId) => {
+    const next = { ...filters, category: catId };
+    setFilters(next);
+    runQuery(next);
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    runQuery(filters);
+  };
+
   const handleResetFilters = () => {
-    setFilters({
+    const cleared = {
       name: '',
       venue: '',
       category: '',
@@ -73,269 +88,280 @@ export default function EventsPage() {
       maxPrice: '',
       startDate: '',
       endDate: '',
-    });
-    fetchUpcomingEvents();
-  };
-
-  const openBookModal = (event) => {
-    setSelectedEvent(event);
-    setTickets(1);
-    setBookingError('');
-  };
-
-  const handleBook = async (e) => {
-    e.preventDefault();
-    setBookingError('');
-    setBookingLoading(true);
-    try {
-      await apiRequest(`/events/${selectedEvent.id}/book`, {
-        method: 'POST',
-        body: JSON.stringify({ tickets: Number(tickets) }),
-      });
-      setSuccessMsg(`Booked ${tickets} ticket(s) for ${selectedEvent.name}.`);
-      setSelectedEvent(null);
-      fetchUpcomingEvents();
-    } catch (err) {
-      setBookingError(err.message);
-    } finally {
-      setBookingLoading(false);
-    }
+    };
+    setFilters(cleared);
+    runQuery(cleared);
   };
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Upcoming Events</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Search by name, venue, category, date, or price range.
-          </p>
+      {/* Discovery Hero Banner */}
+      <div className="bg-stone-900 text-white rounded-2xl p-6 sm:p-8 mb-6 relative overflow-hidden">
+        <div className="absolute right-0 top-0 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-indigo-300">
+              Live Box Office
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+              Discover Upcoming Events
+            </h1>
+            <p className="text-sm text-stone-300 mt-1.5 max-w-xl">
+              Browse verified venues, filter by date or budget, and lock your seats with instant digital pass delivery.
+            </p>
+          </div>
+          <div className="text-xs text-stone-300 bg-white/10 px-3.5 py-2 rounded-xl border border-white/10 self-start md:self-end">
+            Showing <span className="font-bold text-white">{events.length}</span> event(s)
+          </div>
         </div>
+      </div>
+
+      {/* Category Quick Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => handleCategoryPill(cat.id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                filters.category === cat.id
+                  ? 'bg-stone-900 text-white shadow-xs'
+                  : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-300 hover:text-stone-900'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+        >
+          {showAdvanced ? 'Hide price & date filters' : '+ Price & date filters'}
+        </button>
       </div>
 
       {/* Search & Filter Bar */}
       <form
         onSubmit={handleSearch}
-        className="bg-white border border-slate-200 rounded-xl p-4 mb-6 shadow-xs"
+        className="bg-white border border-stone-200/90 rounded-2xl p-4 mb-7 shadow-xs"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <input
-            type="text"
-            placeholder="Event name..."
-            value={filters.name}
-            onChange={(e) => setFilters({ ...filters, name: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-          <input
-            type="text"
-            placeholder="Venue..."
-            value={filters.venue}
-            onChange={(e) => setFilters({ ...filters, venue: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-          <select
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-          >
-            <option value="">All categories</option>
-            {CATEGORIES.filter(Boolean).map((cat) => (
-              <option key={cat} value={cat}>
-                {cat.charAt(0).toUpperCase() + cat.slice(1)}
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div className="sm:col-span-5 relative">
             <input
-              type="number"
-              min="0"
-              placeholder="Min $"
-              value={filters.minPrice}
-              onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
-              className="w-1/2 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-            <input
-              type="number"
-              min="0"
-              placeholder="Max $"
-              value={filters.maxPrice}
-              onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
-              className="w-1/2 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+              type="text"
+              placeholder="Search event title..."
+              value={filters.name}
+              onChange={(e) => setFilters({ ...filters, name: e.target.value })}
+              className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
             />
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">From Date</label>
+          <div className="sm:col-span-4">
             <input
-              type="date"
-              value={filters.startDate}
-              onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
-              className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+              type="text"
+              placeholder="City or venue..."
+              value={filters.venue}
+              onChange={(e) => setFilters({ ...filters, venue: e.target.value })}
+              className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
             />
           </div>
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">To Date</label>
-            <input
-              type="date"
-              value={filters.endDate}
-              onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
-              className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div className="flex items-end gap-2">
+          <div className="sm:col-span-3 flex gap-2">
             <button
               type="submit"
-              className="flex-1 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 cursor-pointer"
+              className="flex-1 py-2.5 bg-stone-900 text-white text-sm font-semibold rounded-xl hover:bg-indigo-600 transition-colors cursor-pointer"
             >
               Search
             </button>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="px-4 py-2 border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-100 cursor-pointer"
+              className="px-3.5 py-2.5 border border-stone-300 text-stone-700 text-sm font-medium rounded-xl hover:bg-stone-100 cursor-pointer"
             >
               Reset
             </button>
           </div>
         </div>
+
+        {showAdvanced && (
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-stone-100">
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-stone-400 mb-1">
+                Min Price ($)
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="0"
+                value={filters.minPrice}
+                onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-stone-400 mb-1">
+                Max Price ($)
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="500"
+                value={filters.maxPrice}
+                onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-stone-400 mb-1">
+                From Date
+              </label>
+              <input
+                type="date"
+                value={filters.startDate}
+                onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-stone-400 mb-1">
+                To Date
+              </label>
+              <input
+                type="date"
+                value={filters.endDate}
+                onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              />
+            </div>
+          </div>
+        )}
       </form>
 
-      {successMsg && (
-        <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex justify-between items-center">
-          <span>{successMsg}</span>
-          <button onClick={() => setSuccessMsg('')} className="text-emerald-700 font-medium cursor-pointer">
-            Dismiss
-          </button>
-        </div>
-      )}
-
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+        <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-700">
           {error}
         </div>
       )}
 
       {/* Event Cards Grid */}
       {loading ? (
-        <p className="text-sm text-slate-500 py-12 text-center">Loading events...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-64 bg-white border border-stone-200 rounded-2xl animate-pulse" />
+          ))}
+        </div>
       ) : events.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-          <p className="text-slate-600 font-medium">No events found</p>
-          <p className="text-sm text-slate-400 mt-1">Try adjusting your search filters.</p>
+        <div className="bg-white border border-stone-200 rounded-2xl p-14 text-center">
+          <p className="text-stone-800 font-semibold text-base">No matching events found</p>
+          <p className="text-sm text-stone-500 mt-1">
+            Try clearing a filter or switching back to All Events.
+          </p>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="mt-4 px-4 py-2 bg-stone-900 text-white text-xs font-semibold rounded-xl cursor-pointer"
+          >
+            Reset Filters
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {events.map((event) => {
-            const isPast = new Date(event.dateTime) <= new Date();
+            const eventDate = new Date(event.dateTime);
+            const isPast = eventDate <= new Date();
             const isSoldOut = event.seatsAvailable <= 0;
+            const isLowStock = !isSoldOut && event.seatsAvailable <= 15;
             const disabled = isPast || isSoldOut;
+            const style = CATEGORY_STYLES[event.category] || {
+              bar: 'from-stone-700 to-stone-900',
+              badge: 'bg-stone-100 text-stone-700 border-stone-200',
+            };
 
             return (
-              <div
+              <article
                 key={event.id}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between shadow-xs"
+                className="group bg-white border border-stone-200/90 rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md hover:border-stone-300 transition-all"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-medium uppercase tracking-wide px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {event.category}
-                    </span>
-                    <span className="text-xs font-mono text-slate-400">{event.eventCode}</span>
-                  </div>
+                  {/* Category Gradient Accent Strip */}
+                  <div className={`h-2 w-full bg-gradient-to-r ${style.bar}`} />
 
-                  <h2 className="text-lg font-semibold text-slate-900">{event.name}</h2>
-                  <p className="text-sm text-slate-600 mt-1">{event.venue}</p>
-                  <p className="text-xs text-slate-500 mt-2">
-                    {new Date(event.dateTime).toLocaleString(undefined, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </p>
+                  <div className="p-5">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span
+                        className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${style.badge}`}
+                      >
+                        {event.category}
+                      </span>
+                      <span className="text-xs font-mono text-stone-400">{event.eventCode}</span>
+                    </div>
+
+                    <div className="flex items-start gap-3.5">
+                      {/* Calendar Date Tile */}
+                      <div className="w-12 shrink-0 rounded-xl bg-stone-50 border border-stone-200/80 py-1.5 text-center">
+                        <p className="text-[10px] font-bold uppercase text-indigo-600">
+                          {eventDate.toLocaleString('en-US', { month: 'short' })}
+                        </p>
+                        <p className="text-lg font-bold text-stone-900 leading-tight">
+                          {eventDate.getDate()}
+                        </p>
+                      </div>
+
+                      <div>
+                        <h2 className="text-lg font-bold text-stone-900 group-hover:text-indigo-600 transition-colors leading-snug">
+                          {event.name}
+                        </h2>
+                        <p className="text-sm text-stone-600 mt-1 flex items-center gap-1.5">
+                          <svg className="w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                          <span>{event.venue}</span>
+                        </p>
+                        <p className="text-xs text-stone-400 mt-1">
+                          {eventDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="px-5 py-4 bg-stone-50/70 border-t border-stone-100 flex items-center justify-between">
                   <div>
-                    <p className="text-lg font-semibold text-slate-900">
+                    <p className="text-xl font-bold text-stone-900">
                       ${Number(event.ticketPrice).toFixed(2)}
+                      <span className="text-xs font-normal text-stone-400"> / seat</span>
                     </p>
-                    <p className="text-xs text-slate-500">
-                      {isSoldOut ? 'Sold out' : `${event.seatsAvailable} seats left`}
+                    <p
+                      className={`text-xs font-medium mt-0.5 ${
+                        isSoldOut
+                          ? 'text-rose-600'
+                          : isLowStock
+                          ? 'text-amber-600'
+                          : 'text-emerald-700'
+                      }`}
+                    >
+                      {isSoldOut
+                        ? 'Sold out'
+                        : isLowStock
+                        ? `Only ${event.seatsAvailable} seats left`
+                        : `${event.seatsAvailable} seats available`}
                     </p>
                   </div>
 
                   <button
                     onClick={() => navigate(`/checkout/${event.id}`, { state: { event } })}
                     disabled={disabled}
-                    className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-4 py-2.5 bg-stone-900 text-white text-xs font-semibold rounded-xl hover:bg-indigo-600 transition-colors disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                   >
-                    {isPast ? 'Started' : isSoldOut ? 'Sold Out' : 'Book'}
+                    {isPast ? 'Ended' : isSoldOut ? 'Sold Out' : 'Get Tickets'}
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
-        </div>
-      )}
-
-      {/* Booking Modal */}
-      {selectedEvent && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-lg">
-            <h2 className="text-lg font-semibold text-slate-900">Book Tickets</h2>
-            <p className="text-sm text-slate-500 mt-1">
-              {selectedEvent.name} &middot; {selectedEvent.venue}
-            </p>
-
-            {bookingError && (
-              <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
-                {bookingError}
-              </div>
-            )}
-
-            <form onSubmit={handleBook} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Number of Tickets (Max {selectedEvent.seatsAvailable})
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max={selectedEvent.seatsAvailable}
-                  step="1"
-                  required
-                  value={tickets}
-                  onChange={(e) => setTickets(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-                />
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-lg flex justify-between text-sm">
-                <span className="text-slate-600">Total Price</span>
-                <span className="font-semibold text-slate-900">
-                  ${(Number(selectedEvent.ticketPrice) * Number(tickets || 0)).toFixed(2)}
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedEvent(null)}
-                  className="px-4 py-2 border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={bookingLoading}
-                  className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                >
-                  {bookingLoading ? 'Booking...' : 'Confirm Booking'}
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
       )}
     </main>
