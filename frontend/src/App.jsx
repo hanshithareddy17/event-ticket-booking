@@ -5,6 +5,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import EventsPage from './pages/EventsPage';
 import MyBookingsPage from './pages/MyBookingsPage';
+import AdminPage from './pages/AdminPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
@@ -30,7 +31,7 @@ export default function App() {
               path="/"
               element={
                 <ProtectedRoute>
-                  <div className="max-w-6xl mx-auto p-6">Events Dashboard (Next)</div>
+                  <EventsPage />
                 </ProtectedRoute>
               }
             />
@@ -38,34 +39,19 @@ export default function App() {
               path="/bookings"
               element={
                 <ProtectedRoute>
-                  <div className="max-w-6xl mx-auto p-6">My Bookings (Next)</div>
+                  <MyBookingsPage />
                 </ProtectedRoute>
               }
             />
             <Route
-              path="/admin"
-              element={
-                <AdminRoute>
-                  <div className="max-w-6xl mx-auto p-6">Admin Panel (Next)</div>
-                </AdminRoute>
-              }
-            />
-                         <Route
-  path="/"
+  path="/admin"
   element={
-    <ProtectedRoute>
-      <EventsPage />
-    </ProtectedRoute>
+    <AdminRoute>
+      <AdminPage />
+    </AdminRoute>
   }
 />
-<Route
-  path="/bookings"
-  element={
-    <ProtectedRoute>
-      <MyBookingsPage />
-    </ProtectedRoute>
-  }
-/>
+            
           </Routes>
         </div>
       </BrowserRouter>
