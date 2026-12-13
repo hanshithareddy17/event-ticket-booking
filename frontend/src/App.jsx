@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import EventsPage from './pages/EventsPage';
+import MyBookingsPage from './pages/MyBookingsPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
@@ -48,6 +50,22 @@ export default function App() {
                 </AdminRoute>
               }
             />
+            <Route
+  path="/"
+  element={
+    <ProtectedRoute>
+      <EventsPage />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/bookings"
+  element={
+    <ProtectedRoute>
+      <MyBookingsPage />
+    </ProtectedRoute>
+  }
+/>
           </Routes>
         </div>
       </BrowserRouter>
