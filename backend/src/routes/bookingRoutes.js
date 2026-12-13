@@ -7,6 +7,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get('/me', bookingController.getUserBookings);
+router.get('/payments', bookingController.getUserPayments);
 router.post('/:id/cancel', bookingController.cancelBooking);
 
 module.exports = router;

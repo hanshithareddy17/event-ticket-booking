@@ -27,6 +27,15 @@ async function getUserBookings(req, res, next) {
   }
 }
 
+async function getUserPayments(req, res, next) {
+  try {
+    const payments = await bookingService.getUserPayments(req.user.userId);
+    res.status(200).json(payments);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function cancelBooking(req, res, next) {
   try {
     const booking = await bookingService.cancelBooking(req.user.userId, req.params.id);
@@ -36,9 +45,20 @@ async function cancelBooking(req, res, next) {
   }
 }
 
+async function getAdminMonitoring(req, res, next) {
+  try {
+    const report = await bookingService.getAdminMonitoring();
+    res.status(200).json(report);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   bookTickets,
   addSeats,
   getUserBookings,
+  getUserPayments,
   cancelBooking,
+  getAdminMonitoring,
 };

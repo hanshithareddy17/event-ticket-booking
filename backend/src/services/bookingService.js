@@ -1,16 +1,28 @@
 const prisma = require('../lib/prisma');
 
+const VALID_PAYMENT_METHODS = ['CARD', 'UPI', 'NETBANKING'];
+
 function createError(message, statusCode) {
   const err = new Error(message);
   err.statusCode = statusCode;
   return err;
 }
 
-async function bookTickets(userId, eventIdParam, { tickets }) {
+function generateTransactionId() {
+  const randomDigits = Math.floor(1000 + Math.random() * 9000);
+  return `TXN-${Date.now()}-${randomDigits}`;
+}
+
+async function bookTickets(userId, eventIdParam, { tickets, paymentMethod = 'CARD' }) {
   const eventId = Number(eventIdParam);
 
   if (typeof tickets !== 'number' || !Number.isInteger(tickets) || tickets < 1) {
     throw createError('tickets must be a whole number of at least 1', 400);
+  }
+
+  const normalizedMethod = String(paymentMethod).toUpperCase();
+  if (!VALID_PAYMENT_METHODS.includes(normalizedMethod)) {
+    throw createError(`paymentMethod must be one of: ${VALID_PAYMENT_METHODS.join(', ')}`, 400);
   }
 
   return prisma.$transaction(
@@ -24,7 +36,6 @@ async function bookTickets(userId, eventIdParam, { tickets }) {
         throw createError('Cannot book tickets for an event that has already started or passed', 400);
       }
 
-      // Atomic conditional decrement prevents race-condition overselling
       const updated = await tx.event.updateMany({
         where: {
           id: eventId,
@@ -39,7 +50,6 @@ async function bookTickets(userId, eventIdParam, { tickets }) {
         throw createError('Not enough seats available', 400);
       }
 
-      // Snapshot price at booking time
       const totalPrice = Number(event.ticketPrice) * tickets;
 
       return tx.booking.create({
@@ -49,6 +59,9 @@ async function bookTickets(userId, eventIdParam, { tickets }) {
           tickets,
           totalPrice,
           status: 'CONFIRMED',
+          paymentStatus: 'PAID',
+          paymentMethod: normalizedMethod,
+          transactionId: generateTransactionId(),
         },
         include: {
           event: true,
@@ -87,6 +100,14 @@ async function getUserBookings(userId) {
   });
 }
 
+async function getUserPayments(userId) {
+  return prisma.booking.findMany({
+    where: { userId },
+    include: { event: true },
+    orderBy: { bookedAt: 'desc' },
+  });
+}
+
 async function cancelBooking(userId, bookingIdParam) {
   const bookingId = Number(bookingIdParam);
 
@@ -113,10 +134,9 @@ async function cancelBooking(userId, bookingIdParam) {
         throw createError('Cannot cancel a booking after the event has started', 400);
       }
 
-      // Atomic status transition prevents double-cancellation race conditions
       const updatedBooking = await tx.booking.updateMany({
         where: { id: bookingId, status: 'CONFIRMED' },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', paymentStatus: 'REFUNDED' },
       });
 
       if (updatedBooking.count === 0) {
@@ -137,9 +157,79 @@ async function cancelBooking(userId, bookingIdParam) {
   );
 }
 
+async function getAdminMonitoring() {
+  const [events, bookings] = await Promise.all([
+    prisma.event.findMany({
+      include: { bookings: true },
+      orderBy: { dateTime: 'asc' },
+    }),
+    prisma.booking.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        event: { select: { id: true, eventCode: true, name: true, venue: true, dateTime: true } },
+      },
+      orderBy: { bookedAt: 'desc' },
+    }),
+  ]);
+
+  let totalRevenue = 0;
+  let refundedAmount = 0;
+  let totalTicketsSold = 0;
+  let confirmedBookings = 0;
+  let cancelledBookings = 0;
+
+  for (const b of bookings) {
+    const amount = Number(b.totalPrice);
+    if (b.status === 'CONFIRMED') {
+      totalRevenue += amount;
+      totalTicketsSold += b.tickets;
+      confirmedBookings += 1;
+    } else if (b.status === 'CANCELLED') {
+      refundedAmount += amount;
+      cancelledBookings += 1;
+    }
+  }
+
+  const eventStats = events.map((ev) => {
+    const confirmed = ev.bookings.filter((b) => b.status === 'CONFIRMED');
+    const ticketsSold = confirmed.reduce((sum, b) => sum + b.tickets, 0);
+    const revenue = confirmed.reduce((sum, b) => sum + Number(b.totalPrice), 0);
+    const totalCapacity = ticketsSold + ev.seatsAvailable;
+    const occupancyRate = totalCapacity > 0 ? Math.round((ticketsSold / totalCapacity) * 100) : 0;
+
+    return {
+      id: ev.id,
+      eventCode: ev.eventCode,
+      name: ev.name,
+      venue: ev.venue,
+      category: ev.category,
+      dateTime: ev.dateTime,
+      seatsAvailable: ev.seatsAvailable,
+      ticketsSold,
+      totalCapacity,
+      occupancyRate,
+      revenue,
+    };
+  });
+
+  return {
+    summary: {
+      totalRevenue,
+      refundedAmount,
+      totalTicketsSold,
+      confirmedBookings,
+      cancelledBookings,
+    },
+    eventStats,
+    recentBookings: bookings,
+  };
+}
+
 module.exports = {
   bookTickets,
   addSeats,
   getUserBookings,
+  getUserPayments,
   cancelBooking,
+  getAdminMonitoring,
 };
