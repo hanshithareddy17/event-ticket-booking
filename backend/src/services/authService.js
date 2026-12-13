@@ -53,57 +53,35 @@ async function register({ name, email, password }) {
 }
 
 module.exports = { register };
-describe('POST /api/auth/login', () => {
-  beforeEach(async () => {
-    await request(app).post('/api/auth/register').send({
-      name: 'Alice',
-      email: 'alice@example.com',
-      password: 'password123',
-    });
+async function login({ email, password }) {
+  if (!email || !password) {
+    throw createError('Email and password are required', 400);
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
   });
 
-  it('logs in an existing user with valid credentials and returns a JWT token', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'alice@example.com',
-      password: 'password123',
-    });
+  if (!user) {
+    throw createError('Invalid email or password', 401);
+  }
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.token).toBeDefined();
-    expect(res.body.user).toMatchObject({
-      name: 'Alice',
-      email: 'alice@example.com',
-      role: 'USER',
-    });
-    expect(res.body.user.password).toBeUndefined();
-  });
+  const isPasswordValid = await bcrypt.compare(password, user.password);
+  if (!isPasswordValid) {
+    throw createError('Invalid email or password', 401);
+  }
 
-  it('rejects login with an incorrect password', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'alice@example.com',
-      password: 'wrongpassword',
-    });
+  const safeUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
 
-    expect(res.statusCode).toBe(401);
-    expect(res.body.error).toBeDefined();
-  });
+  const token = generateToken(safeUser);
+  return { user: safeUser, token };
+}
 
-  it('rejects login with a non-existent email', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'nobody@example.com',
-      password: 'password123',
-    });
-
-    expect(res.statusCode).toBe(401);
-    expect(res.body.error).toBeDefined();
-  });
-
-  it('rejects login when email or password is missing', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'alice@example.com',
-    });
-
-    expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBeDefined();
-  });
-});
+module.exports = { register, login };
