@@ -4,7 +4,9 @@ import Navbar from './components/Navbar';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import EventsPage from './pages/EventsPage';
+import CheckoutPage from './pages/CheckoutPage';
 import MyBookingsPage from './pages/MyBookingsPage';
+import PaymentsPage from './pages/PaymentsPage';
 import AdminPage from './pages/AdminPage';
 
 function ProtectedRoute({ children }) {
@@ -36,6 +38,14 @@ export default function App() {
               }
             />
             <Route
+              path="/checkout/:eventId"
+              element={
+                <ProtectedRoute>
+                  <CheckoutPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/bookings"
               element={
                 <ProtectedRoute>
@@ -44,14 +54,21 @@ export default function App() {
               }
             />
             <Route
-  path="/admin"
-  element={
-    <AdminRoute>
-      <AdminPage />
-    </AdminRoute>
-  }
-/>
-            
+              path="/payments"
+              element={
+                <ProtectedRoute>
+                  <PaymentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
+              }
+            />
           </Routes>
         </div>
       </BrowserRouter>

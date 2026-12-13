@@ -33,6 +33,12 @@ export default function Navbar() {
             <Link to="/bookings" className={linkClass('/bookings')}>
               My Bookings
             </Link>
+            <Link to="/bookings" className={linkClass('/bookings')}>
+  My Bookings
+</Link>
+<Link to="/payments" className={linkClass('/payments')}>
+  Payments
+</Link>
             {isAdmin && (
               <Link to="/admin" className={linkClass('/admin')}>
                 Admin

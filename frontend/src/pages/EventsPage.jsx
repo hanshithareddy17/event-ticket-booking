@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 
 const CATEGORIES = ['', 'concert', 'conference', 'sports', 'theatre'];
 
 export default function EventsPage() {
+  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -264,7 +266,7 @@ export default function EventsPage() {
                   </div>
 
                   <button
-                    onClick={() => openBookModal(event)}
+                    onClick={() => navigate(`/checkout/${event.id}`, { state: { event } })}
                     disabled={disabled}
                     className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed cursor-pointer"
                   >
